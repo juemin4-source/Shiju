@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>编剧策略库</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f2eb;color:#223932;margin:0;font:15px/1.7 system-ui}header{background:#173c35;color:#fff;padding:20px 5%;display:flex;align-items:center;gap:16px}header b,h2{font: bold 24px serif}header span{color:#d3e2d7;font-size:13px}main{max-width:1280px;margin:26px auto;padding:0 3%;display:grid;grid-template-columns:1fr 1.18fr;gap:20px}section,details{background:#fffef9;padding:20px;border:1px solid #dfdfd3;border-radius:12px;margin-bottom:15px}details{padding:12px}h2{margin:0 0 14px}small,summary,label{color:#62756b;font-size:13px}input,button,textarea,select{border:1px solid #d2dbd4;background:#fafbf6;color:#21443b;font:inherit;padding:7px 10px;border-radius:6px;max-width:100%;margin:3px 2px}button,summary{cursor:pointer}button:hover,.sel{border-color:#27715c;background:#dfede5}textarea,input{width:99%;resize:vertical}#brief{height:140px}#out{height:245px;font-size:13px}#pool{max-height:235px;overflow:auto}#pool button{text-align:left;font-size:14px;width:98%}#pool small{display:block}.go{background:#b54b2f;color:white}.go:hover{background:#973c25}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}em{color:#b54b2f;font-style:normal}#tip{border-left:3px solid #bb543a;padding:6px 12px;margin:10px 0}#picked button{font-size:13px}#msg{color:#a4462d}div{min-width:0}@media(max-width:820px){main{display:block}header span{display:none}}
+</style>
+<header><b>编剧策略库</b><span>六菜谱　/　二十四时位　/　144 张策略牌　/　37 种连接</span></header>
+<main><div><section><h2>01　这场戏卡在哪？</h2>
+<button id=demo>载入渡船试案</button><button id=reset>清空素材</button>
+<textarea id=brief placeholder="已定事实、人物各自知道和想要什么、不能改的后续、卡住的地方"></textarea>
+<label>这次要 AI 做什么</label><select id=task><option>同一局面换两种打法，选一案试写</option><option>站在对手立场出牌，推演两轮攻守</option><option>诊断空转，保留原大纲，只改具体行动</option><option>从已定结局反推必须先成立的条件</option><option>只交一版可演的场景正文</option></select></section>
+<section><h2>02　这轮要留下什么？</h2><div id=names></div><p id=summary></p>
+<label>时位</label><select id=term></select><label>可选机制</label><select id=method></select><div id=tip></div>
+<details><summary>查本系夏循环、适用时机与误用</summary><pre id=more></pre></details>
+<details><summary>看完整试案与两种打法</summary><pre id=example></pre></details></section></div>
+<div><section><h2>03　人物怎么出牌？</h2><small>默认试配，可按出牌顺序改选。再次点选移除。切换菜谱或机制会重配。</small><div id=picked></div>
+<button id=recommend>恢复推荐</button><button id=empty>留白</button>
+<input id=find placeholder="全库搜牌或连接，例如 代行、排他、隐瞒"><div id=pool></div></section>
+<section><h2>04　交给任意文本 AI</h2><small>下方只装入当前选择。素材保存在此浏览器，页面不会向模型发送内容。</small>
+<textarea readonly id=out></textarea><button class=go id=copy>复制本场材料</button><button id=save>下载本场 Markdown</button><small id=msg></small></section></div></main>
+<script>
+const lib=/*LIB*/, $=s=>document.getElementById(s),R=lib.recipes, text=x=>Object.entries(x).filter(([k,v])=>v&&k!=='id'&&!Array.isArray(v)).map(([k,v])=>k+' · '+v).join('\n')
+let name='关系',p=[],l=[],v,m
+function btn(el,t,fn,cls=''){let b=document.createElement('button');b.textContent=t;b.onclick=fn;b.className=cls;$(el).append(b);return b}
+function choose(n,j=0){name=n;v=R[n];$('names').replaceChildren();for(let k in R)btn('names',k,()=>choose(k),k===n?'sel':'')
+$('summary').textContent=v.summary[1]+'。本轮留下'+v.summary[2]
+$('method').replaceChildren(new Option('自然生长','-1'),...v.methods.map((x,i)=>new Option(x.机制,i)));$('method').value=j;rec()}
+function rec(){m=v.methods[$('method').value];p=m?[...m.cards]:[];l=m?[...m.links]:[];refresh()}
+function refresh(){
+let t=v.terms[$('term').value],q=$('find').value.trim().toLowerCase()
+$('tip').textContent=(t?t.本系落点:'时位暂不限定')+(m?'　'+m.作用:'')
+$('more').textContent=(m?text(m):'')+'\n\n'+v.loop.map(text).join('\n\n')+'\n'+v.check
+$('picked').replaceChildren();$('pool').replaceChildren()
+let lines=[]
+for(let [arr,items,isLink] of [[p,lib.cards,false],[l,lib.links,true]]){
+let label=i=>{let a=items[i-1];return (isLink?a.id:String(i).padStart(3,'0'))+' '+a.name}
+function toggle(i){let j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice(j,1);refresh()}
+for(let i of arr){let a=items[i-1];btn('picked',label(i)+' ×',()=>toggle(i),'sel');lines.push(label(i)+' · '+(a.move||a.ask))}
+items.forEach((a,k)=>{let i=k+1,d=a.move||a.ask;if(q?!(label(i)+a.group+d).toLowerCase().includes(q):!arr.includes(i))return
+let b=btn('pool',label(i)+'　'+a.group,()=>toggle(i),arr.includes(i)?'sel':'');let s=document.createElement('small');s.textContent=d;b.append(s)})}
+if(!$('pool').childElementCount)$('pool').textContent='输入词语查找其他打法，或留白。'
+$('out').value=[lib.guide,'## 当前委托（优先于默认输出）',$('task').value,$('brief').value||'请先询问场景素材。',name+' / '+v.summary[1],'验收 '+v.summary[2],'警惕 '+v.summary[3],'转秋判据 '+v.summary[4],t?text(t):'',m?m.id+' '+text(m):'机制自由',lines.join('\n')||'自由推演',v.check].join('\n\n')
+$('msg').textContent=''
+try{localStorage.setItem('workbench2',JSON.stringify([name,$('method').value,$('term').value,p,l,$('brief').value,$('task').selectedIndex]))}catch{$('msg').textContent='浏览器存储不可用，请下载备份'}
+}
+$('term').add(new Option('待判断',-1));R.关系.terms.forEach((x,i)=>$('term').add(new Option(x.四季+' · '+x.节气,i)))
+$('example').textContent=lib.demo
+$('method').onchange=$('recommend').onclick=rec;$('empty').onclick=()=>{p=[];l=[];refresh()}
+for(let a of ['task','term','brief','find'])$(a).oninput=refresh
+$('reset').onclick=()=>{if(confirm('清空当前素材？')){$('brief').value='';refresh()}}
+$('demo').onclick=()=>{if($('brief').value&&!confirm('用试案替换当前素材？'))return;$('brief').value=lib.demo.split('\n')[1];$('term').value=10;$('task').selectedIndex=0;choose('关系',1);p=[80,46];refresh()}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('msg').textContent='已复制'}catch{$('out').select();$('msg').textContent='请按 Ctrl/Cmd+C'}}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('out').value],{type:'text/markdown'}));a.download='本场-'+name+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+let old;try{old=JSON.parse(localStorage.getItem('workbench2'))}catch{}
+if(old){choose(old[0],old[1]);$('term').value=old[2];p=old[3];l=old[4];$('brief').value=old[5];$('task').selectedIndex=old[6];refresh()}else choose('关系',1)
+</script></html>

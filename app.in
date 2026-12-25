@@ -1,0 +1,61 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>史局 · 历史决策札记</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f0e8;color:#203e39;font:15px/1.7 system-ui}header,nav,footer,.bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{background:#193e37;color:white;padding:17px 4%}b.logo{font: bold 26px serif;letter-spacing:5px}small,label,.muted{color:#697971;font-size:13px}header small{color:#bbcec3}button,input,select,textarea{font:inherit;border:1px solid #d2d8cd;background:#fffef9;color:#25483f;border-radius:6px;padding:7px 12px;max-width:100%}button{cursor:pointer;font-size:14px}button:hover{border-color:#a5452f;color:#a5452f}.primary,.on{background:#a43e28;color:white;border-color:#a43e28}.primary:hover,.on:hover{color:white;background:#85351f}main,footer{width:93%;max-width:1240px;margin:auto}nav{margin:24px 0 15px}section{display:grid;grid-template-columns:290px 1fr;gap:24px}aside{max-height:76vh;overflow:auto}aside button{display:block;text-align:left;width:100%;margin-bottom:6px;padding:12px;background:transparent}aside button.active{background:#e1e8dc;border-left:4px solid #21493e}article,dialog{background:#fffef9;padding:clamp(16px,3vw,42px);border:1px solid #e1dfd5;border-radius:10px;min-width:0;overflow-wrap:anywhere}dialog{width:680px;max-height:92vh}dialog::backdrop{background:#13363288}label{display:block;margin:10px 0}label>*{display:block;width:100%;font-size:15px}h1,h2,blockquote{font-family:Georgia,'Songti SC',serif}h1{margin:12px 0;font-size:30px}blockquote{background:#f6f2e7;border-left:3px solid #ac472e;margin:15px 0;padding:16px 22px;font-size:21px}p{white-space:pre-wrap;margin:3px 0 15px}em,a{color:#a33e25;font-style:normal}.tag{background:#e7eee5;margin:3px;border:0}hr{border:none;border-top:1px solid #e4e2d9;margin:20px 0}.push{margin-left:auto}footer{padding:20px 0;color:#68796f;font-size:13px}#deck{max-height:155px;overflow:auto}textarea{resize:vertical}button:disabled{opacity:.4} @media(max-width:760px){section{display:block}aside{max-height:185px;margin-bottom:12px}header small{display:none}}
+</style>
+<header><b class=logo>史局</b><small>历史决策札记　/　第一辑</small><button class=push onclick="editCase(true)">＋ 新案</button><button onclick="download()">导出全库</button><button onclick="$('file').click()">导入追加</button><input hidden id=file type=file accept=".json"></header>
+<main><nav><select id=cases></select><button onclick="editCase(false)">案卷资料</button><button onclick="blind=!blind;idx=0;render()">先推演</button><button onclick="indexCards()">牌谱索引</button><button class="primary push" onclick="editRow(true)">＋ 录一回合</button></nav>
+<div id=meta></div><br><section><div><input id=q placeholder="全库检索人物、原文、牌名…" style="width:100%;margin-bottom:10px"><aside id=list></aside></div><article id=detail></article></section></main>
+<footer id=status></footer><dialog id=modal><form id=f></form></dialog>
+<script>
+const cards=/*CARDS*/,seed=/*DATA*/,key='shiju-v1', $=id=>document.getElementById(id), esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),num=i=>String(i).padStart(2,'0'),card=n=>String(n).padStart(3,'0')+' '+cards[n-1]
+let db=seed,c=0,idx=0,blind=false,filter=0
+try{db=JSON.parse(localStorage.getItem(key))||seed}catch{}
+function persist(){try{localStorage.setItem(key,JSON.stringify(db));$('status').textContent='已存本浏览器 · 换设备或更新前请导出 JSON 备份。牌名、目标和组合均为研究者标注。'}catch{$('status').textContent='本地存储不可用，请立即导出全库。'}}
+function jump(k,i){c=k;idx=i;render()}
+function clear(){filter=0;$('q').value=''}
+$('cases').onchange=e=>{clear();jump(+e.target.value,0)}
+$('q').oninput=()=>{filter=0;listing()}
+function listing(){
+let html='',query=$('q').value.trim().toLowerCase()
+db.forEach((a,k)=>a.rows.forEach((r,i)=>{
+if(blind&&(k!==c||i>idx))return
+if(filter?!r.cards.includes(filter):query?![a.name,...Object.values(r),...r.cards.map(card)].join(' ').toLowerCase().includes(query):k!==c)return
+html+='<button class="'+(k===c&&idx===i?'active':'')+'" onclick="jump('+k+','+i+')"><small>'+((query||filter)?esc(a.name)+' · ':'')+num(i+1)+'　'+esc(r.actor)+'</small><br>'+(blind&&i===idx?'待推演':esc(r.title))+'</button>'
+}))
+$('list').innerHTML=(filter||query?'<button onclick="clear();listing()">× 清除筛选 '+(filter?card(filter):'')+'</button>':'')+(html||'暂无匹配回合')
+}
+function render(){
+let a=db[c],r=a.rows[idx]
+if(blind)clear()
+$('q').disabled=blind
+document.querySelector('nav button:nth-of-type(2)').textContent=blind?'结束推演':'先推演'
+$('cases').innerHTML=db.map((v,i)=>'<option '+(i===c?'selected':'')+' value='+i+'>'+esc(v.name)+'</option>').join('')
+$('meta').innerHTML=esc(a.date)+'　·　'+esc(a.source)+'　'+(/^https?:\/\//i.test(a.url)?'<a target=_blank rel=noopener href="'+esc(a.url)+'">核对原文 ↗</a>':'')+'　 ·　'+a.rows.length+' 回合'
+listing()
+if(!r){$('detail').innerHTML='案卷已建，点击「录一回合」开始。';return}
+let p=(t,v)=>'<small>'+t+'</small><p>'+esc(v||'未录')+'</p>'
+$('detail').innerHTML='<div class=bar><em>第 '+num(idx+1)+' 回　/　'+esc(r.actor)+'</em><button class=push '+(!idx?'disabled':'')+' onclick="jump(c,idx-1)">上一回</button><button '+(idx+1===a.rows.length?'disabled':'')+' onclick="jump(c,idx+1)">下一回</button></div>'+
+(blind?'<h1>轮到你来决定</h1>'+p('此时可据的情境 · 研究者整理',r.known)+'<label>你会怎么做？依据是什么？<textarea rows=4 id=guess>'+esc(r.note)+'</textarea></label><button class=primary onclick="rSave()">记录并揭晓</button><div id=answer hidden>':'<div>')+
+'<h1>'+esc(r.title)+'</h1><blockquote>'+esc(r.quote||'待补原文')+'</blockquote>'+p('传文所记 · 行动',r.action)+p('后续记载',r.result)+'<hr><div class=bar><em>研究者解读</em>　'+esc(r.genre)+'　/　'+esc(r.combo)+'</div><br>'+p('当时情境',r.known)+p('推测所欲',r.goal)+r.cards.map(n=>'<button class=tag onclick="byCard('+n+')">'+card(n)+'</button>').join('')+'<hr>'+p('备选做法 · 异读与存疑',r.alt)+p('我的推演',r.note)+'<div class=bar><button onclick="editRow(false)">编辑</button><button onclick="move(-1)">前移</button><button onclick="move(1)">后移</button><button class=push onclick="del()">删除回合</button></div></div>'
+}
+function rSave(){db[c].rows[idx].note=$('guess').value;persist();$('answer').hidden=false}
+function move(d){let a=db[c].rows;if(!a[idx+d])return;[a[idx],a[idx+d]]=[a[idx+d],a[idx]];idx+=d;persist();render()}
+function del(){if(confirm('删除本回合？')){db[c].rows.splice(idx,1);idx=Math.max(0,idx-1);persist();render()}}
+function byCard(n){$('modal').close();blind=false;clear();filter=n;render()}
+function indexCards(){let counts=Array(145).fill(0);db.forEach(a=>a.rows.forEach(r=>r.cards.forEach(n=>counts[n]++)));$('f').innerHTML='<button type=button style="float:right" onclick="$(\'modal\').close()">关闭</button><h2>全库牌谱 · 144</h2>点击查看使用回合。'+cards.map((v,i)=>'<button type=button class=tag onclick="byCard('+(i+1)+')">'+card(i+1)+' · '+counts[i+1]+'</button>').join('');$('modal').showModal()}
+const fields={actor:'行动者',title:'回合标题',quote:'原文节引及定位',known:'此时可据的情境（避免剧透）',goal:'推测目标与依据',action:'记载中的行动',result:'后续记载',alt:'其他选择、反证或存疑',genre:'菜谱',combo:'组合名',note:'我的推演'}
+function form(title,schema,o,done,pick=false){
+let chosen=[...(o.cards||[])]
+$('f').innerHTML='<h2>'+title+'</h2>'+Object.entries(schema).map(([k,t])=>'<label>'+t+(['quote','known','goal','action','result','alt','note'].includes(k)?'<textarea name='+k+'>'+esc(o[k])+'</textarea>':'<input name='+k+' value="'+esc(o[k])+'" '+(['actor','title','name','source'].includes(k)?'required':'')+(k==='genre'?' list=genres':'')+'>')+'</label>').join('')+'<datalist id=genres>'+['达成','保全','求解','关系','安顿','历程'].map(g=>'<option>'+g+'</option>').join('')+'</datalist>'+(pick?'<small>按出牌顺序点选，再点移除</small><div id=chosen></div><input id=find placeholder="搜牌名或编号"><div id=deck></div>':'')+'<hr><button class=primary>保存</button> <button type=button id=cancel>取消</button>'
+if(pick){function draw(){let btn=n=>'<button type=button data-n='+n+' class="'+(chosen.includes(n)?'on':'tag')+'">'+card(n)+'</button>';$('chosen').innerHTML=chosen.map(btn).join(' ');$('deck').innerHTML=cards.map((_,i)=>card(i+1).includes($('find').value)?btn(i+1):'').join(' ')}
+$('find').oninput=draw;$('deck').onclick=$('chosen').onclick=e=>{let n=+e.target.dataset.n;if(n){chosen=chosen.includes(n)?chosen.filter(v=>v!==n):[...chosen,n];draw()}};draw()}
+$('cancel').onclick=()=>$('modal').close()
+$('f').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));if(pick)v.cards=chosen;done(v);$('modal').close();clear();blind=false;persist();render()}
+$('modal').showModal();$('modal').scrollTop=0
+}
+function editCase(add){form(add?'新建案卷':'案卷资料',{name:'案名',date:'时间范围',source:'出处与版本',url:'原文链接'},add?{}:db[c],v=>{if(add){c=db.push({...v,rows:[]})-1;idx=0}else Object.assign(db[c],v)})}
+function editRow(add){let a=db[c].rows;form(add?'录入回合':'修订回合',fields,add?{}:a[idx],v=>{if(add)idx=a.push(v)-1;else a[idx]=v},true)}
+function download(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='史局-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+$('file').onchange=async e=>{try{let arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr)||!arr.length||!arr.every(a=>typeof a.name==='string'&&typeof a.source==='string'&&a.rows.every(r=>typeof r.title==='string'&&typeof r.actor==='string'&&r.cards.every(n=>Number.isInteger(n)&&n>=1&&n<=144))))throw Error();if(confirm('追加 '+arr.length+' 案？同名案也会保留。')){c=db.length;db.push(...arr);clear();blind=false;persist();jump(c,0)}}catch{alert('格式错误，请选择史局导出的 JSON。')}e.target.value=''}
+render();persist()
+</script></html>

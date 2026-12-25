@@ -19,3 +19,7 @@ data/recipes.json 来源于六菜谱矩阵 v0.7 六种夏法细稿的六张主�
 
 ## 数据入库
 将审阅后的全库 JSON 存为 cases.json，再运行 python build.py 生成自包含网页。已使用过的浏览器优先读取本地副本，新构建可在新地址打开检查。网页不会自动写 Git。app.in 为模板，cards.txt 为牌名。测试需要 pip install playwright 及 playwright install chromium，然后 python test.py。也可用 CHROME 环境变量指定浏览器路径。
+
+## 《无穷之计》
+
+[读书起点与续读说明](无穷之计/README.md) · [研究札记](无穷之计/研究札记.md) · [四字索引](无穷之计/鬼谷子四字索引.md)
